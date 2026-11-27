@@ -4,11 +4,11 @@ import {Search,Plus,ArrowUpRight,ArrowRight,GitCompareArrows,X,CheckCircle2} fro
 import {Table,TableHeader,TableHead,TableRow,TableBody,TableCell} from '@/components/ui/table';
 import {Checkbox} from '@/components/ui/checkbox';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
-import {companyMeta} from '@/lib/company/data';
+
 import {companyPeriod,directoryReadout} from '@/lib/company/radar';
 import {SIGNAL_COLORS} from '@/lib/company/visuals';
 import {specs,type Company} from '@/lib/company/model';
-export function CompanyDirectory({companies,selected,onSelected,onOpen,onCompare,onCreate}:{companies:Company[];selected:string[];onSelected:(ids:string[])=>void;onOpen:(company:Company)=>void;onCompare:()=>void;onCreate:(name:string)=>void}){
+export function CompanyDirectory({companies,metadata:companyMeta,selected,onSelected,onOpen,onCompare,onCreate}:{metadata:Record<string,{ticker:string;sector:string;aliases:string[]}>;companies:Company[];selected:string[];onSelected:(ids:string[])=>void;onOpen:(company:Company)=>void;onCompare:()=>void;onCreate:(name:string)=>void}){
  const [query,setQuery]=useState(''),[adding,setAdding]=useState(false),[name,setName]=useState('');
  const filtered=companies.filter(c=>[c.name,c.entity,...(companyMeta[c.id]?.aliases??[])].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
  function toggle(id:string){onSelected(selected.includes(id)?selected.filter(x=>x!==id):selected.length<2?[...selected,id]:selected);}

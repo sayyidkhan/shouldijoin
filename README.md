@@ -82,16 +82,18 @@ Adding another name or UEN opens a manual evaluation; it does not resolve identi
 
 ## Privacy and migration
 
-Research is stored in this browser's localStorage and is not published to other visitors. Clearing browser data removes the research.
+Company reports and private research now use SQLite through the Sites D1 binding `DB`. `company_reports` stores the shared reports and their directory metadata; `research` stores each private workspace’s watchlist, metrics, observations, checks and review dates. The initial Grab and Sea data is imported once from `db/seed/companies.json`; requests read the database, and later imports never overwrite existing reports.
 
-Version 2 migrates the existing version 1 watchlist, preserving identity notes, observations, checklists and review dates. It leaves the legacy storage key intact. Old company records receive empty metrics instead of inferred financial values. Browser storage failures produce an explicit session-only notice.
+Private workspaces use a random HttpOnly cookie; only its hash is stored with research. Every read and write is scoped server-side to that workspace. This preserves anonymous visitor access without exposing notes to other visitors. Workspaces remain browser-specific: there is no account login or cross-device sync. Clearing cookies loses access to that workspace, even though its records remain in the database.
+
+Existing v1/v2 browser watchlists are imported transactionally once per workspace on its first visit. Original browser keys remain untouched. Imports never overwrite newer database records or resurrect deleted watchlist entries. Failed writes remain visible on screen with a Retry action; they are not reported as successfully saved. Unsaved drafts still need the Watch company action.
 
 ## Technology
 
 - GPT Sites hosting, using the retained Vinext/React/TypeScript starter and Cloudflare Worker output.
 - Existing Shadcn/Radix controls, Tailwind CSS and Lucide icons.
 - Three.js / OrbitControls for 3D and Recharts through the shared Shadcn chart primitives for numeric charts.
-- No required external API key or database.
+- SQLite-backed Cloudflare D1 database (`DB`), provisioned by Sites for the hosted app and persisted locally by Wrangler for Zo staging. No external API key is required.
 - Optional, feature-detected WebMCP `start_company_check` tool for navigating the same interface.
 
 ## Development and checks
@@ -116,7 +118,10 @@ Focused tests cover radar normalization, cross-company comparability, company-si
 | `docs/methodology.md` | Versioned methodology, assumptions, source coverage and validation status |
 | `components/company/methodology.tsx`, `app/methodology/page.tsx` | Shared in-app guide and permanent public route |
 | `lib/company/model.ts` | Metric definitions, input validation, calculations, summary and migration |
-| `lib/company/data.ts` | Dated Grab and Sea snapshots, sources and checklists |
+| `lib/company/data.ts` | Methodology source links and checklists |
+| `db/seed/companies.json` | Initial report import, never a client-side report source |
+| `db/schema.ts`, `drizzle/` | SQLite schema and immutable schema migrations |
+| `app/api/workspace/route.ts`, `hooks/use-workspace.ts` | Private database reads, writes and legacy browser import |
 | `lib/company/radar.ts` | Normalization, comparable axes and directory readouts |
 | `components/company/company-directory.tsx` | Searchable company table, selection and manual creation |
 | `components/company/company-comparison.tsx` | Two-company comparison and exact values |
@@ -131,6 +136,18 @@ Focused tests cover radar normalization, cross-company comparability, company-si
 | `app/globals.css`, `app/observatory.css`, `app/directory.css` | Responsive visual system |
 | `tests/metrics.test.mjs`, `tests/visuals.test.mjs`, `tests/radar.test.mjs` | Calculation, migration, comparison and chart data tests |
 
+## Database operations
+
+Local and hosted databases are separate. Zo staging uses ignored `.wrangler/state/v3/d1/`; never commit or package that folder. Apply new schema migrations before restarting the staging service. For the first migration:
+
+```bash
+pnpm exec wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_true_morlun.sql
+```
+
+Run `pnpm db:generate` after schema changes and review the generated SQL. Sites applies hosted migrations during deployment. Preserve applied migrations. Database copies require SQLite’s backup mechanism or a stopped/checkpointed writer; never copy only a live main file while ignoring WAL. No app-managed recurring backup has been configured.
+
+Use `SHOULDIJOIN_TEST_URL=http://127.0.0.1:8811/staging/shouldijoin node --experimental-strip-types --test tests/*.test.mjs` for the staging API isolation/import checks. The test only accepts a loopback target and removes its own research record.
+
 ## Next data milestone
 
-Connect reliable entity matching and licensed financial/filing data server-side before claiming automatic assessments. Add authenticated Sites-backed persistence and an actual scheduled retrieval and notification system before claiming continuous monitoring.
+Connect reliable entity matching and licensed financial/filing data server-side before claiming automatic assessments. Add account-based workspace access for cross-device sync and an actual scheduled retrieval and notification system before claiming continuous monitoring.

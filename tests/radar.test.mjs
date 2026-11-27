@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalizeRange,radarProfile,compareProfiles,directoryReadout,mergeCompanies} from '../lib/company/radar.ts';
-import {sample,sea} from '../lib/company/data.ts';
+import seed from '../db/seed/companies.json' with {type:'json'};
+const [sample,sea]=seed;
 
 const now='2026-09-13';
 const input=(values,extra={})=>({values,date:'2026-06-30',period:'Q2 2026',currency:'USD',url:'',note:'',origin:'user',...extra});
