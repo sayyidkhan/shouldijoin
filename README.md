@@ -82,7 +82,7 @@ Adding another name or UEN opens a manual evaluation; it does not resolve identi
 
 ## Privacy and migration
 
-Company reports and private research now use SQLite through the Sites D1 binding `DB`. `company_reports` stores the shared reports and their directory metadata; `research` stores each private workspace’s watchlist, metrics, observations, checks and review dates. The initial Grab and Sea data is imported once from `db/seed/companies.json`; requests read the database, and later imports never overwrite existing reports.
+Company reports and private research use `.data/shouldijoin.sqlite` on Zo, accessed directly through Node’s SQLite driver. The retained GPT Sites build uses its separate D1 binding `DB`. `company_reports` stores the shared reports and their directory metadata; `research` stores each private workspace’s watchlist, metrics, observations, checks and review dates. The initial Grab and Sea data is imported once from `db/seed/companies.json`; requests read the database, and later imports never overwrite existing reports.
 
 Private workspaces use a random HttpOnly cookie; only its hash is stored with research. Every read and write is scoped server-side to that workspace. This preserves anonymous visitor access without exposing notes to other visitors. Workspaces remain browser-specific: there is no account login or cross-device sync. Clearing cookies loses access to that workspace, even though its records remain in the database.
 
@@ -90,10 +90,10 @@ Existing v1/v2 browser watchlists are imported transactionally once per workspac
 
 ## Technology
 
-- GPT Sites hosting, using the retained Vinext/React/TypeScript starter and Cloudflare Worker output.
+- Vinext/React/TypeScript, running as a Node production server on Zo. The separate GPT Sites build retains Cloudflare Worker output.
 - Existing Shadcn/Radix controls, Tailwind CSS and Lucide icons.
 - Three.js / OrbitControls for 3D and Recharts through the shared Shadcn chart primitives for numeric charts.
-- SQLite-backed Cloudflare D1 database (`DB`), provisioned by Sites for the hosted app and persisted locally by Wrangler for Zo staging. No external API key is required.
+- Native Node SQLite on Zo, with the stable private filename `.data/shouldijoin.sqlite`. The separate GPT Sites build retains Cloudflare D1 (`DB`). No external API key is required.
 - Optional, feature-detected WebMCP `start_company_check` tool for navigating the same interface.
 
 ## Development and checks
@@ -138,13 +138,20 @@ Focused tests cover radar normalization, cross-company comparability, company-si
 
 ## Database operations
 
-Local and hosted databases are separate. Zo staging uses ignored `.wrangler/state/v3/d1/`; never commit or package that folder. Apply new schema migrations before restarting the staging service. For the first migration:
+Zo uses one live application database: `.data/shouldijoin.sqlite`. Its WAL/SHM siblings are SQLite working files. The entire `.data/` folder is private and gitignored; never commit, package or publicly serve it. `SHOULDIJOIN_DATABASE_PATH` can override the path; relative paths resolve from the project root. An absent database fails requests rather than silently creating an empty replacement.
+
+Build and run the Zo deployment with:
 
 ```bash
-pnpm exec wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_true_morlun.sql
+APP_BASE_PATH=/staging/shouldijoin pnpm build:zo
+pnpm start:zo
 ```
 
-Run `pnpm db:generate` after schema changes and review the generated SQL. Sites applies hosted migrations during deployment. Preserve applied migrations. Database copies require SQLite’s backup mechanism or a stopped/checkpointed writer; never copy only a live main file while ignoring WAL. No app-managed recurring backup has been configured.
+The managed Zo service `shouldijoin-staging` owns the production process on `127.0.0.1:8811`; restart it through Zo services. Preserve its production environment and existing gateway route. Do not use the default Cloudflare build for that service. Default `pnpm dev`, `pnpm build` and `pnpm start` retain the separate D1 development/hosting path.
+
+For an empty installation, `pnpm db:migrate:zo` creates the database from the tracked migrations. For the one-time Wrangler cutover, stop the service, preserve a verified private rollback archive, then run `pnpm db:migrate:zo /absolute/path/to/existing.sqlite`. The tool uses SQLite backup, checks integrity and foreign keys, compares every table’s schema and records, and refuses to overwrite a destination. Existing browser workspace cookies and hashed identifiers stay valid. Start the Node deployment, verify its API and saved-research behaviour, then retire the old Wrangler D1 directory. The completed cutover retains one verified recovery archive at `.data/backups/wrangler-before-readable-filename.tar.gz`; it is a migration rollback point, not a recurring backup.
+
+Run `pnpm db:generate` after schema changes and review the generated SQL. Apply subsequent migrations explicitly to the stopped Zo database using SQLite, and preserve applied migrations. Sites applies migrations only to its separate hosted D1 database. Database copies require SQLite’s backup mechanism or a stopped/checkpointed writer; never copy only a live main file while ignoring WAL. No app-managed recurring backup has been configured.
 
 Use `SHOULDIJOIN_TEST_URL=http://127.0.0.1:8811/staging/shouldijoin node --experimental-strip-types --test tests/*.test.mjs` for the staging API isolation/import checks. The test only accepts a loopback target and removes its own research record.
 

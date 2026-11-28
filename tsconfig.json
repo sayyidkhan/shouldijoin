@@ -23,6 +23,7 @@
       }
     ],
     "paths": {
+      "@shouldijoin/database": ["./db/runtime.sqlite.ts"],
       "@/*": [
         "./*"
       ]

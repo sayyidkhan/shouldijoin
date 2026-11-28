@@ -1,5 +1,6 @@
 import vinext from "vinext";
 import { defineConfig } from "vite";
+import { fileURLToPath } from "node:url";
 import hostingConfig from "./.openai/hosting.json";
 import { readExecutionProfile } from "./scripts/execution-profile.mjs";
 import { sites } from "./build/sites-vite-plugin";
@@ -36,6 +37,13 @@ const localBindingConfig = {
 };
 
 export default defineConfig(async () => {
+  const sqlite = process.env.SHOULDIJOIN_STORAGE === "sqlite";
+  const database = fileURLToPath(new URL(sqlite ? "./db/runtime.sqlite.ts" : "./db/runtime.d1.ts", import.meta.url));
+  if (sqlite) return {
+    resolve: { alias: { "@shouldijoin/database": database } },
+    plugins: [vinext(), sites({ mockAuth: false })],
+  };
+
   // Use Miniflare's local Request.cf placeholder unless fetching is requested.
   process.env.CLOUDFLARE_CF_FETCH_ENABLED ??= "false";
   process.env.WRANGLER_SEND_METRICS ??= "false";
@@ -51,6 +59,7 @@ export default defineConfig(async () => {
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
   return {
+    resolve: { alias: { "@shouldijoin/database": database } },
     server: {
       ...(managedLinux ? { host: "0.0.0.0", allowedHosts: ["terminal.local"] } : {}),
       ...(isCodexSeatbeltSandbox ? { watch: { useFsEvents: false, usePolling: true } } : {}),

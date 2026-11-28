@@ -1,4 +1,4 @@
-import {env} from 'cloudflare:workers';
+import {getDatabase} from '@/db';
 import {cookies} from 'next/headers';
 import {normalize,type Company} from '@/lib/company/model';
 import seeds from '@/db/seed/companies.json';
@@ -9,7 +9,7 @@ const COOKIE='shouldijoin_workspace';
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'private, no-store','Vary':'Cookie'}});
 
 async function context(){
- const db=env.DB;
+ const db=getDatabase();
  if(!db)throw Error('Database is unavailable.');
  const jar=await cookies();
  let token=jar.get(COOKIE)?.value;
